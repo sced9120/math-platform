@@ -278,10 +278,24 @@
    "unit": "미분법",
    "code": "[12미적Ⅱ-02-08]",
    "standard": "다양한 곡선의 접선의 방정식을 구할 수 있다.",
-   "status": "todo",
-   "slug": null,
-   "levels_used": null,
-   "notes": null
+   "status": "awaiting_ok",
+   "slug": "calc2-tangent-lines-of-curves",
+   "levels_used": {
+    "설계": "opus-low",
+    "제작": "sonnet-low",
+    "오르빗": "opus-low"
+   },
+   "notes": null,
+   "started_at": "2026-11-29T02:01+09:00",
+   "title": "접점 끌고 다니기 — 여러 곡선의 접선의 방정식",
+   "height": 660,
+   "orbit_rounds": 1,
+   "tokens": {
+    "설계": 19726,
+    "제작": 24761,
+    "오르빗": 17928
+   },
+   "finished_at": "2026-11-29T02:04+09:00"
   },
   {
    "id": "calc2-02-09",

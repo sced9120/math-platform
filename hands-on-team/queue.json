@@ -253,10 +253,24 @@
    "unit": "미분법",
    "code": "[12미적Ⅱ-02-07]",
    "standard": "음함수와 역함수를 미분할 수 있다.",
-   "status": "todo",
-   "slug": null,
-   "levels_used": null,
-   "notes": null
+   "status": "awaiting_ok",
+   "slug": "calc2-implicit-inverse-mirror",
+   "levels_used": {
+    "설계": "opus-low",
+    "제작": "sonnet-low",
+    "오르빗": "opus-low"
+   },
+   "notes": null,
+   "started_at": "2026-11-28T20:01+09:00",
+   "title": "곡선 위의 점, 거울 속의 점 — 음함수와 역함수의 미분법",
+   "height": 660,
+   "orbit_rounds": 1,
+   "tokens": {
+    "설계": 18913,
+    "제작": 25740,
+    "오르빗": 17608
+   },
+   "finished_at": "2026-11-28T20:04+09:00"
   },
   {
    "id": "calc2-02-08",

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>곡선 위의 점, 거울 속의 점 — 음함수와 역함수의 미분법</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; color: #1f2937; background: #fff; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 0 10px; }
+  .top { height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow: hidden; }
+  h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button { font: inherit; font-size: 13px; height: 36px; min-width: 44px; padding: 0 12px; background: #fff; color: #1f2937; border: 1px solid #d1d5db; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+  button.on { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .top button { flex: none; height: 36px; }
+  .hint { height: 44px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; font-size: 13px; line-height: 19px; padding: 2px 8px; display: flex; align-items: center; overflow: hidden; word-break: keep-all; }
+  .row { height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; overflow: hidden; }
+  #fig { display: block; width: 100%; height: 330px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .result { height: 96px; border: 1px solid #e5e7eb; border-radius: 10px; font-size: 15px; line-height: 28px; padding: 4px 8px; text-align: center; overflow: hidden; }
+  .result div { white-space: nowrap; }
+  #val { font-size: 14px; min-width: 110px; text-align: center; }
+  details { font-size: 13px; }
+  summary { height: 28px; line-height: 28px; cursor: pointer; }
+  details ol { padding-left: 20px; line-height: 1.6; }
+  details p { margin: 6px 0 10px; color: #6b7280; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>곡선 위의 점, 거울 속의 점</h1>
+    <button type="button" id="reset">다시</button>
+  </div>
+  <div class="hint" data-check="hint" id="hint"></div>
+  <div data-check="controls">
+    <div class="row">
+      <button type="button" id="m0">음함수: 원</button>
+      <button type="button" id="m1">역함수: y=x³+x</button>
+    </div>
+  </div>
+  <svg id="fig" role="img" aria-label="좌표평면 위의 곡선과 접선"></svg>
+  <div class="result" data-check="result" id="result"></div>
+  <div class="row" data-check="controls">
+    <button type="button" id="prev" aria-label="줄이기">◀</button>
+    <span id="val"></span>
+    <button type="button" id="next" aria-label="늘리기">▶</button>
+  </div>
+  <details>
+    <summary>탐구 질문</summary>
+    <ol>
+      <li>원 위에서 x²+y² 이 변하지 않으려면 Δx 와 Δy 는 어떤 관계여야 할까요? 그 비가 −x/y 인 까닭을 말해 보세요.</li>
+      <li>점이 (5, 0) 근처에 오면 기울기는 어떻게 되나요? 식 −x/y 로 설명해 보세요.</li>
+      <li>P 의 기울기와 Q 의 기울기를 곱해 보세요. 왜 언제나 1 일까요?</li>
+      <li>만약 f′(a)=0 인 점이 있다면 거울점 Q 의 접선은 어떻게 될까요?</li>
+    </ol>
+    <p>Δ 는 아주 작게 잡을수록 정확해지며, 화면의 삼각형은 크게 그린 근삿값입니다.</p>
+  </details>
+</div>
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('fig');
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { mode: 0, theta: 60, a: 1 };
+  var W = 340, H = 330, S = 27;   // S: 가로·세로 공통 배율(px/단위)
+  var drag = null;
+
+  function f(x) { return x * x * x + x; }
+  function df(x) { return 3 * x * x + 1; }
+
+  // 계산 (spec 계산 규칙)
+  function calc() {
+    if (state.mode === 0) {
+      var t = state.theta * Math.PI / 180;
+      var x = 5 * Math.cos(t), y = 5 * Math.sin(t);
+      var slope = Math.abs(y) < 1e-9 ? null : -x / y;
+      if (slope !== null && Math.abs(slope) < 1e-12) slope = 0;
+      return { x: x, y: y, slope: slope, vertical: Math.abs(y) < 0.05 };
+    }
+    var a = state.a, d = df(a);
+    return { a: a, b: f(a), fslope: d, invslope: 1 / d };
+  }
+
+  function fmt(v) {
+    var s = v.toFixed(3);
+    if (s === '-0.000') s = '0.000';
+    return s.replace('-', '−');
+  }
+
+  function X(x) { return W / 2 + x * S; }
+  function Y(y) { return H / 2 - y * S; }
+
+  function el(name, attrs, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e);
+    return e;
+  }
+  function line(x1, y1, x2, y2, color, width, dash) {
+    var at = { x1: X(x1), y1: Y(y1), x2: X(x2), y2: Y(y2), stroke: color, 'stroke-width': width || 1 };
+    if (dash) at['stroke-dasharray'] = dash;
+    return el('line', at);
+  }
+  function label(px, py, text, color, anchor) {
+    // 화면 밖으로 나가지 않게 위치 제한, 흰 테두리로 선과 구분
+    return el('text', {
+      x: Math.max(4, Math.min(W - 4, px)), y: Math.max(14, Math.min(H - 5, py)),
+      fill: color, 'font-size': 13, 'text-anchor': anchor || 'middle',
+      stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke'
+    }, text);
+  }
+  function dot(x, y, color) {
+    el('circle', { cx: X(x), cy: Y(y), r: 10, fill: color, stroke: '#fff', 'stroke-width': 2 });
+  }
+  // 점 (x,y)를 지나는 접선: 방향벡터 (ux,uy), 양쪽 길이 len
+  function tangent(x, y, ux, uy, len) {
+    var n = Math.hypot(ux, uy);
+    ux /= n; uy /= n;
+    line(x - ux * len, y - uy * len, x + ux * len, y + uy * len, '#ea580c', 2.5);
+  }
+  function path(pts, color) {
+    var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p[0]).toFixed(2) + ' ' + Y(p[1]).toFixed(2); }).join(' ');
+    el('path', { d: d, fill: 'none', stroke: color, 'stroke-width': 2.5 });
+  }
+
+  function axes() {
+    line(-W / 2 / S, 0, W / 2 / S, 0, '#9ca3af', 1);
+    line(0, -H / 2 / S, 0, H / 2 / S, '#9ca3af', 1);
+    [-5, 5].forEach(function (v) {
+      line(v, -0.12, v, 0.12, '#6b7280', 1);
+      line(-0.12, v, 0.12, v, '#6b7280', 1);
+      label(X(v) + (v > 0 ? 10 : -10), Y(0) + 17, fmt(v).replace('.000', ''), '#6b7280');
+      label(X(0) - 8, Y(v) + (v > 0 ? -4 : 14), fmt(v).replace('.000', ''), '#6b7280', 'end');
+    });
+    // 역함수 모드는 곡선이 원점을 지나므로 0 을 생략(글자 가림 방지)
+    if (state.mode === 0) label(X(0) - 8, Y(0) + 17, '0', '#6b7280', 'end');
+    label(W - 8, Y(0) - 7, 'x', '#6b7280', 'end');
+    label(X(0) + 12, 14, 'y', '#6b7280');
+  }
+
+  function drawCircle(c) {
+    el('circle', { cx: X(0), cy: Y(0), r: 5 * S, fill: 'none', stroke: '#9ca3af', 'stroke-width': 2.5 });
+    if (c.vertical) tangent(c.x, c.y, 0, 1, 3);
+    else tangent(c.x, c.y, 1, c.slope, 3);
+    // Δ삼각형: 세로 접선 근처(기울기가 커서 화면을 벗어남)에서는 숨김
+    if (!c.vertical && Math.abs(c.slope) <= 4) {
+      var dx = 0.6, dy = c.slope * dx;
+      // 점에서 원의 안쪽·바깥 어느 쪽이든 접선 위에 그린 직각삼각형
+      var x2 = c.x + dx, y2 = c.y + dy;
+      var dyColor = dy < 0 ? '#dc2626' : '#16a34a';
+      line(c.x, c.y, x2, c.y, '#16a34a', 3);
+      line(x2, c.y, x2, y2, dyColor, 3);
+      // 꼬리표는 삼각형 바깥쪽에 둔다
+      label(X(c.x + dx / 2) + 4, Y(c.y) + (dy >= 0 ? 24 : -15), 'Δx', '#16a34a');
+      label(X(x2) + 7, Y(c.y + dy / 2) + 5, 'Δy', dyColor, 'start');
+    }
+    dot(c.x, c.y, '#2563eb');
+  }
+
+  function drawInverse(c) {
+    var curve = [], inv = [];
+    for (var i = 0; i <= 120; i++) {
+      var x = -1.5 + 3 * i / 120;
+      curve.push([x, f(x)]);
+      inv.push([f(x), x]);
+    }
+    line(-6, -6, 6, 6, '#9ca3af', 1.5, '6 5');
+    path(curve, '#2563eb');
+    path(inv, '#16a34a');
+    line(c.a, c.b, c.b, c.a, '#6b7280', 1.5, '2 4');
+    tangent(c.a, c.b, 1, c.fslope, 2);
+    tangent(c.b, c.a, c.fslope, 1, 2);
+    dot(c.a, c.b, '#2563eb');
+    dot(c.b, c.a, '#16a34a');
+    // P, Q 꼬리표: 거울선 반대쪽으로 벌려 놓는다 (원점 근처에서도 겹치지 않게)
+    var up = c.a >= 0 ? 1 : -1;
+    label(X(c.a) - up * 20, Y(c.b) - (up > 0 ? 6 : -16), 'P', '#2563eb');
+    label(X(c.b) + up * 8, Y(c.a) + (up > 0 ? 26 : -17), 'Q', '#16a34a');
+    // 범례 (곡선이 지나지 않는 왼쪽 위·오른쪽 아래)
+    label(8, 20, 'y = f(x)', '#2563eb', 'start');
+    label(8, 38, '역함수', '#16a34a', 'start');
+    label(8, 56, 'y = x (점선)', '#6b7280', 'start');
+  }
+
+  function render() {
+    W = svg.clientWidth || 340;
+    H = svg.clientHeight || 330;
+    S = Math.min(W, H) / 12;   // −6~6 을 짧은 변에 맞춤
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var c = calc();
+    axes();
+    var lines;
+    if (state.mode === 0) {
+      drawCircle(c);
+      lines = [
+        '점 (' + fmt(c.x) + ', ' + fmt(c.y) + ')',
+        '2x·Δx + 2y·Δy ≈ 0 → dy/dx = −x/y',
+        c.vertical || c.slope === null ? '기울기: 정의되지 않음(세로 접선)' : '기울기 = ' + fmt(c.slope)
+      ];
+      $('hint').textContent = '원 위의 점을 끌어 보세요. y 를 풀지 않고도 접선 기울기를 구할 수 있을까요?';
+      $('val').textContent = 'θ = ' + Math.round(state.theta * 10) / 10 + '°';
+    } else {
+      drawInverse(c);
+      lines = [
+        'P(a, f(a)) 기울기 f′(a) = ' + fmt(c.fslope),
+        'Q(f(a), a) 기울기 = 1/f′(a) = ' + fmt(c.invslope),
+        '두 기울기의 곱 = 1'
+      ];
+      $('hint').textContent = '점 P 를 끌어 보세요. y=x 거울에 비친 점 Q 의 기울기는 어떻게 될까요?';
+      $('val').textContent = 'a = ' + fmt(state.a);
+    }
+    $('result').innerHTML = '';
+    lines.forEach(function (t) {
+      var d = document.createElement('div');
+      d.textContent = t;
+      $('result').appendChild(d);
+    });
+    $('m0').className = state.mode === 0 ? 'on' : '';
+    $('m1').className = state.mode === 1 ? 'on' : '';
+  }
+
+  function setTheta(t) { state.theta = ((t % 360) + 360) % 360; }
+  function setA(a) { state.a = Math.max(-1.5, Math.min(1.5, a)); }
+
+  // 포인터 위치 → 수학 좌표
+  function point(e) {
+    var r = svg.getBoundingClientRect();
+    var px = (e.clientX - r.left) * W / r.width, py = (e.clientY - r.top) * H / r.height;
+    return { px: px, py: py, x: (px - W / 2) / S, y: (H / 2 - py) / S };
+  }
+  function move(p) {
+    if (drag === 'circle') {
+      if (p.x === 0 && p.y === 0) return;
+      setTheta(Math.round(Math.atan2(p.y, p.x) * 1800 / Math.PI) / 10);
+    } else if (drag === 'P') setA(Math.round(p.x * 100) / 100);
+    else if (drag === 'Q') setA(Math.round(p.y * 100) / 100);
+    render();
+  }
+  svg.addEventListener('pointerdown', function (e) {
+    var p = point(e), c = calc();
+    var dist = function (x, y) { return Math.hypot(p.px - X(x), p.py - Y(y)); };
+    if (state.mode === 0) {
+      // 점 근처(22px) 또는 원 위를 누르면 잡는다
+      if (dist(c.x, c.y) > 22 && Math.abs(Math.hypot(p.x, p.y) * S - 5 * S) > 22) return;
+      drag = 'circle';
+    } else {
+      var dp = dist(c.a, c.b), dq = dist(c.b, c.a);
+      if (Math.min(dp, dq) > 22) return;
+      drag = dp <= dq ? 'P' : 'Q';
+    }
+    e.preventDefault();
+    svg.setPointerCapture(e.pointerId);
+    if (state.mode === 0) move(p);
+  });
+  svg.addEventListener('pointermove', function (e) { if (drag) move(point(e)); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) {
+    svg.addEventListener(n, function () { drag = null; });
+  });
+
+  function step(dir) {
+    if (state.mode === 0) setTheta(state.theta + 5 * dir);
+    else setA(Math.round((state.a + 0.1 * dir) * 100) / 100);
+    render();
+  }
+  $('prev').addEventListener('click', function () { step(-1); });
+  $('next').addEventListener('click', function () { step(1); });
+  $('m0').addEventListener('click', function () { state.mode = 0; drag = null; render(); });
+  $('m1').addEventListener('click', function () { state.mode = 1; drag = null; render(); });
+  $('reset').addEventListener('click', function () { state = { mode: 0, theta: 60, a: 1 }; drag = null; render(); });
+  window.addEventListener('resize', render);
+
+  // 검산 훅
+  window.__handsOn = {
+    set: function (s) {
+      if (s.mode !== undefined) state.mode = Number(s.mode) === 1 ? 1 : 0;
+      if (s.theta !== undefined) setTheta(Number(s.theta));
+      if (s.a !== undefined) setA(Number(s.a));
+      render();
+    },
+    read: function () {
+      var c = calc();
+      if (state.mode === 0) return { slope: c.vertical ? null : c.slope, fslope: null, invslope: null };
+      return { slope: null, fslope: c.fslope, invslope: c.invslope };
+    }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

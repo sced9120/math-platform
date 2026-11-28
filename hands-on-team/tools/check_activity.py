@@ -10,6 +10,7 @@
   3. 첫 화면: data-check="hint|controls|result" 의 bottom ≤ 높이 (390·360, 조작 전)
   4. 가로 넘침, 글자 잘림(overflow 로 숨겨진 글), 글자끼리 겹침 — 처음과 버튼을 누를 때마다
   5. 글자 가림(다른 도형이 글자 위를 덮음) — 경고만
+  5-1. 탐구 질문(<details>)을 펼쳐도 버튼·결과판이 덮이거나 밀리지 않는지
   6. 조작 스모크: 버튼 모두 누르기, range 끝값, SVG/캔버스 끌기
   7. 검산표: spec 의 ```json 검산표를 window.__handsOn.set → read 로 비교
 기본 출력은 짧은 요약(토큰 절약). --json 이면 전체 JSON. 전체 결과는 항상 <out>/report.json 에 남는다.
@@ -129,22 +130,23 @@ LAYOUT_JS = r"""
     const cut = Math.max(down, up, side);
     if (cut > 2) out.clipped.push(`${name(a)} 안 '${p.t}' ${Math.round(cut)}px 잘림`);
   }
-  // 겹침: 서로 다른 글자 조각의 상자가 작은 쪽 넓이의 25% 넘게 겹침
-  for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) {
-    const a = pieces[i], b = pieces[j];
-    if (a.el === b.el) continue;
-    const w = Math.min(a.r, b.r) - Math.max(a.l, b.l), h = Math.min(a.bt, b.bt) - Math.max(a.tp, b.tp);
-    if (w <= 2 || h <= 2) continue;
-    const small = Math.min((a.r - a.l) * (a.bt - a.tp), (b.r - b.l) * (b.bt - b.tp));
-    if (w * h > 0.25 * small) out.overlaps.push(`'${a.t}' ↔ '${b.t}' (${name(a.el)} / ${name(b.el)})`);
-  }
   // 가림: 글자 가운데를 맨 위에서 덮는 것이 그 글자 요소가 아님
   for (const p of pieces) {
     const x = (p.l + p.r) / 2, y = (p.tp + p.bt) / 2;
     const top = document.elementFromPoint(x, y);
     if (!top || top === p.el || p.el.contains(top) || top.contains(p.el)) continue;
     if (top.closest && top.closest('button,summary,label') && top.closest('button,summary,label').contains(p.el)) continue;
+    p.hidden = true;  // 덮인 글자는 보이지 않으므로 겹침 판정에서 뺀다
     out.covered.push(`'${p.t}' 위를 ${name(top)} 가 덮음`);
+  }
+  // 겹침: 서로 다른 글자 조각의 상자가 작은 쪽 넓이의 25% 넘게 겹침
+  for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) {
+    const a = pieces[i], b = pieces[j];
+    if (a.el === b.el || a.hidden || b.hidden) continue;
+    const w = Math.min(a.r, b.r) - Math.max(a.l, b.l), h = Math.min(a.bt, b.bt) - Math.max(a.tp, b.tp);
+    if (w <= 2 || h <= 2) continue;
+    const small = Math.min((a.r - a.l) * (a.bt - a.tp), (b.r - b.l) * (b.bt - b.tp));
+    if (w * h > 0.25 * small) out.overlaps.push(`'${a.t}' ↔ '${b.t}' (${name(a.el)} / ${name(b.el)})`);
   }
   return out;
 }
@@ -216,7 +218,8 @@ def run(path: Path, out: Path, height: int, spec: Path | None):
                 overflow = max(overflow, lay["overflow"])
                 clipped.extend(f"{c} [{tag}]" for c in lay["clipped"])
                 overlaps.extend(f"{c} [{tag}]" for c in lay["overlaps"])
-                covered.extend(f"{c} [{tag}]" for c in lay["covered"])
+                if tag != "질문 펼친 뒤":  # 펼친 질문 패널이 그림을 덮는 것은 의도일 수 있음(버튼·결과판은 따로 봄)
+                    covered.extend(f"{c} [{tag}]" for c in lay["covered"])
 
             if mobile:
                 fs = frame.evaluate(FIRST_JS, list(MARKS))
@@ -240,6 +243,10 @@ def run(path: Path, out: Path, height: int, spec: Path | None):
                             bad = []
                             for k, v in c.get("expect", {}).items():
                                 g = got.get(k) if isinstance(got, dict) else None
+                                if v is None:  # 기댓값 null = 정의되지 않음(화면에 값 대신 안내) → read() 도 null
+                                    if g is not None:
+                                        bad.append(f"{k}: 화면 {g} ≠ 기대 없음(null)")
+                                    continue
                                 if not isinstance(g, (int, float)) or abs(g - v) > tol * max(1, abs(v)):
                                     bad.append(f"{k}: 화면 {g} ≠ 기대 {v}")
                             if bad:
@@ -291,6 +298,24 @@ def run(path: Path, out: Path, height: int, spec: Path | None):
             page.wait_for_timeout(300)
             if mobile:
                 layout("끈 뒤")
+                # 탐구 질문을 펼쳐도 조작 버튼·결과판이 보이고 눌리는지 (가운데 점이 다른 것에 덮이지 않음)
+                opened = frame.evaluate("""() => { const ds = [...document.querySelectorAll('details')];
+                    ds.forEach(d => d.open = true); return ds.length; }""")
+                if opened:
+                    rep.setdefault("details_checked", []).append(name)
+                    page.wait_for_timeout(150)
+                    hidden = frame.evaluate("""(H) => { const bad = [];
+                      for (const k of ['controls', 'result']) {
+                        const el = document.querySelector('[data-check="' + k + '"]'); if (!el) continue;
+                        const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+                        const top = document.elementFromPoint(x, Math.min(y, H - 2));
+                        if (r.top >= H) bad.push(k + ':화면 아래로 밀림');
+                        else if (!top || !(el === top || el.contains(top))) bad.push(k + ':펼친 질문에 덮임');
+                      } return bad; }""", height)
+                    for h in hidden:
+                        rep["problems"].append(f"[{name}] 탐구 질문 펼침: {h.replace('controls:', '버튼이 ').replace('result:', '결과판이 ')}")
+                    layout("질문 펼친 뒤")
+                    frame.evaluate("() => document.querySelectorAll('details').forEach(d => d.open = false)")
             else:
                 overflow = frame.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
             if overflow > 4:
@@ -334,6 +359,9 @@ def summary(rep, height):
         g('mobile', 'clipped') if g('mobile', 'clipped') != '-' else 0,
         g('mobile', 'overlaps'), g('mobile', 'covered')) +
         " / 360: 잘림 {} · 겹침 {} · 가림 경고 {}".format(g('mobile360', 'clipped'), g('mobile360', 'overlaps'), g('mobile360', 'covered')))
+    if rep.get("details_checked"):
+        bad = any("탐구 질문 펼침" in x for x in rep["problems"])
+        lines.append("탐구 질문 펼침: " + ("문제 있음(아래)" if bad else "버튼·결과판 보임 ✓"))
     pr = rep["probe"]
     lines.append(f"검산 {pr['ok']}/{pr['total']}" if pr else "검산: spec 없음(--spec 로 주면 확인)")
     if rep["problems"]:

@@ -228,10 +228,24 @@
    "unit": "미분법",
    "code": "[12미적Ⅱ-02-06]",
    "standard": "매개변수로 나타낸 함수를 미분할 수 있다.",
-   "status": "todo",
-   "slug": null,
-   "levels_used": null,
-   "notes": null
+   "status": "awaiting_ok",
+   "slug": "parametric-step-slope",
+   "levels_used": {
+    "설계": "opus-low",
+    "제작": "sonnet-low",
+    "오르빗": "opus-low"
+   },
+   "notes": "v2 하네스 첫 시험 실행. 1회차 FIX(펼친 질문이 조작줄 가림) → 같은 제작자가 고침. 같은 대화 이어 쓴 호출의 토큰은 집계 안 됨",
+   "started_at": "2026-11-28T09:21+09:00",
+   "title": "시간 따라 걷는 점 — 매개변수로 나타낸 함수의 미분법",
+   "height": 660,
+   "orbit_rounds": 2,
+   "tokens": {
+    "설계": 62641,
+    "제작": 64702,
+    "오르빗": 58135
+   },
+   "finished_at": "2026-11-28T09:26+09:00"
   },
   {
    "id": "calc2-02-07",

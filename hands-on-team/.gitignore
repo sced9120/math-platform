@@ -1,3 +1,4 @@
 drafts/**/*.png
 __pycache__/
 inbox/
+drafts/**/report.json

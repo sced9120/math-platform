@@ -3,7 +3,7 @@
 매일 아침 예약 작업이 이 문서를 따른다. 밤 실행(20·24·4시)은 메시지를 보내지 않고 결과만 쌓아 둔다.
 이 세션이 **하루에 한 번만** 선생님께 알림을 보내고, 선생님이 이 세션에 답장으로 OK 를 주면 그 활동을 사이트에 올린다.
 
-준비는 `RUNBOOK.md` 0절과 같다(`git pull`, 팀원 확인, playwright 확인).
+준비는 `RUNBOOK.md` 0절과 같다(`git pull`, 팀원 확인, playwright 확인). 아침 세션도 queue.json 을 통째로 읽지 말고 python 한 줄로 필요한 항목만 뽑는다.
 **오류 노트**: 시작할 때 `hands-on-team/LESSONS.md` 의 '미리 확인' 표를 먼저 점검하고, 오류가 나면 그 문서의 '오류가 났을 때 할 일'대로 가이드를 고친다.
 브리핑에는 `last_briefing_at` 이후 LESSONS '기록' 줄이 있으면 `🔧 가이드 바꿈: …` 한 줄을 넣는다.
 게시 경로 점검(Actions `apply-hands-on.yml` 최근 결과)이 막혀 있으면 브리핑 맨 위에 `⚠ 게시 경로 막힘 — <이유·고칠 곳>` 을 넣는다.
@@ -11,8 +11,9 @@
 ## A. 브리핑 만들기
 1. `hands-on-team/state.json` 의 `last_briefing_at` 이후의 `hands-on-team/log/runs.md` 줄을 읽는다(없으면 최근 24시간).
 2. 큐에서 `awaiting_ok`·`needs_teacher`·`approved` 항목을 모은다.
-3. 승인 대기 항목마다 `python3 hands-on-team/tools/check_activity.py content/hands-on/<slug>.html` 를 다시 돌려
-   스크린샷을 새로 만들고(밤 이후 바뀐 게 없는지도 확인), 실패하면 그 항목을 `needs_teacher` 로 바꾸고 이유를 적는다.
+3. 승인 대기 항목마다 `python3 hands-on-team/tools/check_activity.py content/hands-on/<slug>.html --spec hands-on-team/drafts/<id>/spec.md` 를
+   다시 돌려 스크린샷을 만든다(요약 출력만 본다 — 스크린샷을 Read 로 열지 않는다). 실패하면 `needs_teacher` 로 바꾸고 이유를 적는다.
+   오르빗 보고는 `log/<id>.orbit.txt` 에 있다(브리핑 줄은 그 첫 세 줄에서 만든다). 재검수를 위해 오르빗을 다시 부르지 않는다.
 4. `python3 hands-on-team/tools/build_inbox.py` → `hands-on-team/inbox/index.html` 생성.
 5. 승인함 게시: Artifact 도구로 publish 한다.
    - `state.json` 의 `inbox_artifact_url` 이 있으면 먼저 그 url 을 `action: "read"` 한 뒤, 같은 `url` 로 새 파일을 publish.
@@ -36,7 +37,7 @@
 답장으로: "OK 전부" · "OK calc2-01-01" · "수정 calc2-01-02: 내용" · "건너뛰기 calc2-01-03"
 진행: 미적분Ⅱ 2/23 게시
 ```
-그다음 `SendUserFile` 로 승인 대기 항목의 `mobile-after.png` 를 보낸다(항목당 1장, caption 에 번호).
+그다음 `SendUserFile` 로 승인 대기 항목의 `mobile360-start.png` 를 보낸다(항목당 1장, caption 에 번호).
 큐에 `in_progress` 항목이 있으면(4시 실행이 아직 안 끝남) 브리핑에 "⏳ <id> 제작 중 — 끝나는 대로 따로 알려드려요" 한 줄을 넣는다.
 그 실행은 끝나면 RUNBOOK 4절 예외에 따라 스스로 완료 알림을 보낸다.
 새 결과도 대기 항목도 없으면 한 줄로: "밤사이 새 활동 없음 — <runs.md 의 이유>". 그리고 턴을 끝내고 답장을 기다린다.
@@ -77,7 +78,7 @@
 ### 수정 <id>: 내용
 1. 내용을 보고 고칠 역할을 정한다(활동 구성·질문·수학 해석 → 설계, 화면·동작 → 제작). 선생님의 수정 요청은 '개선이 필요한 순간'이므로
    그 역할의 사다리를 `levels_used` 에 기록된 마지막 칸에서 **한 칸 올려** 맡긴다. 지시에 선생님 문장을 그대로 넣고 "요청된 것만 고쳐라".
-2. RUNBOOK 3절의 자동 점검 → 오르빗 검수를 그대로 거친다(오르빗 최대 2회 추가).
+2. RUNBOOK 3·4절의 점검 → 오르빗 검수를 그대로 거친다(오르빗 최대 2회 추가). 지시는 `tools/pipeline.py prompt <id> <역할> --fix <선생님 문장 파일>` 로 만든다.
 3. 통과하면 `awaiting_ok` 로 두고 승인함을 다시 publish, 바뀐 점 한두 줄과 새 스크린샷을 보내고 다시 OK 를 기다린다. **수정 후 자동 게시하지 않는다.**
 
 ### 건너뛰기 <id>

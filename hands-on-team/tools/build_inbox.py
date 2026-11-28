@@ -42,7 +42,8 @@ def card(it):
     src = ROOT / "content" / "hands-on" / f"{slug}.html" if slug else None
     activity = src.read_text(encoding="utf-8") if src and src.exists() else ""
     height = int(it.get("height") or 660)
-    summary = it.get("orbit_summary") or it.get("notes") or "오르빗 보고가 없습니다."
+    orb = TEAM / "log" / f"{it['id']}.orbit.txt"  # 오르빗 보고는 큐가 아니라 로그 파일에 둔다
+    summary = (orb.read_text(encoding="utf-8").strip() if orb.exists() else None) or it.get("orbit_summary") or it.get("notes") or "오르빗 보고가 없습니다."
     levels = it.get("levels_used") or {}
     level_txt = " · ".join(f"{k} {v}" for k, v in levels.items()) if isinstance(levels, dict) else str(levels)
     ok_text = f"OK {it['id']}"

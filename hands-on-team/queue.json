@@ -228,7 +228,7 @@
    "unit": "미분법",
    "code": "[12미적Ⅱ-02-06]",
    "standard": "매개변수로 나타낸 함수를 미분할 수 있다.",
-   "status": "awaiting_ok",
+   "status": "approved",
    "slug": "parametric-step-slope",
    "levels_used": {
     "설계": "opus-low",
@@ -245,7 +245,8 @@
     "제작": 64702,
     "오르빗": 58135
    },
-   "finished_at": "2026-11-28T09:26+09:00"
+   "finished_at": "2026-11-28T09:26+09:00",
+   "approved_at": "2026-11-29T07:27+09:00"
   },
   {
    "id": "calc2-02-07",
@@ -253,7 +254,7 @@
    "unit": "미분법",
    "code": "[12미적Ⅱ-02-07]",
    "standard": "음함수와 역함수를 미분할 수 있다.",
-   "status": "awaiting_ok",
+   "status": "approved",
    "slug": "calc2-implicit-inverse-mirror",
    "levels_used": {
     "설계": "opus-low",
@@ -270,7 +271,8 @@
     "제작": 25740,
     "오르빗": 17608
    },
-   "finished_at": "2026-11-28T20:04+09:00"
+   "finished_at": "2026-11-28T20:04+09:00",
+   "approved_at": "2026-11-29T07:27+09:00"
   },
   {
    "id": "calc2-02-08",
@@ -278,7 +280,7 @@
    "unit": "미분법",
    "code": "[12미적Ⅱ-02-08]",
    "standard": "다양한 곡선의 접선의 방정식을 구할 수 있다.",
-   "status": "awaiting_ok",
+   "status": "approved",
    "slug": "calc2-tangent-lines-of-curves",
    "levels_used": {
     "설계": "opus-low",
@@ -295,7 +297,8 @@
     "제작": 24761,
     "오르빗": 17928
    },
-   "finished_at": "2026-11-29T02:04+09:00"
+   "finished_at": "2026-11-29T02:04+09:00",
+   "approved_at": "2026-11-29T07:27+09:00"
   },
   {
    "id": "calc2-02-09",

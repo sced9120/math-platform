@@ -4320,3 +4320,667 @@ $hands_on$::text),
 )
 on conflict (slug) do update
   set type = excluded.type, config = excluded.config, updated_at = now();
+
+-- 시간 따라 걷는 점 — 매개변수로 나타낸 함수의 미분법  (원본: content/hands-on/parametric-step-slope.html)
+insert into public.manipulatives
+  (slug, title, summary, topic, school_level, order_index, type, config, is_published, owner_id)
+values (
+  'parametric-step-slope',
+  '시간 따라 걷는 점 — 매개변수로 나타낸 함수의 미분법',
+  '점을 Δt 만큼 걸려 Δx·Δy 를 비교하며 dy/dx = (dy/dt)/(dx/dt) 를 확인합니다.',
+  '미적분Ⅱ · 미분법', 'high', 11, 'html',
+  jsonb_build_object('height', 660, 'html', $hands_on$<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시간 따라 걷는 점</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#fff;color:#1f2937;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+body{padding:0 8px;height:660px;overflow:hidden}
+.row{overflow:hidden}
+#top{height:36px;display:flex;align-items:center;justify-content:space-between}
+#top h1{font-size:16px;margin:0}
+button{background:#fff;border:1px solid #d1d5db;border-radius:10px;font-size:13px;color:#1f2937;height:36px;padding:0 10px;cursor:pointer;font-family:inherit}
+button.on{background:#2563eb;color:#fff;border-color:#2563eb}
+#hint{height:44px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:13px;line-height:1.3;padding:4px 8px;display:flex;align-items:center}
+#sets{height:40px;display:flex;gap:6px;align-items:center}
+#sets button{flex:1;padding:0 4px}
+#fig{height:300px;position:relative}
+#svg{width:100%;height:300px;display:block;touch-action:none}
+#res{height:92px;padding:3px 4px;font-size:12px;line-height:20px}
+#res div{white-space:nowrap}
+#res .note{font-size:11px;color:#6b7280;line-height:14px;white-space:normal}
+#ctl{height:84px;display:flex;flex-direction:column;gap:4px;justify-content:center}
+#hs{display:flex;gap:6px;align-items:center}
+#hs span,#ts span{font-size:13px;width:28px}
+#hs button{flex:1;padding:0}
+#ts{display:flex;align-items:center;gap:6px;height:36px}
+#ts input{flex:1;height:30px;touch-action:none}
+details{height:28px;overflow:hidden;font-size:13px}
+details[open]{position:absolute;left:8px;right:8px;top:120px;height:300px;overflow-y:auto;background:#fff;z-index:5;border:1px solid #e5e7eb;border-radius:10px;padding:0 8px 6px}
+summary{height:28px;line-height:28px;cursor:pointer}
+details ol{margin:4px 0 0;padding-left:18px;line-height:1.5}
+</style>
+</head>
+<body>
+<div id="top" class="row"><h1>시간 따라 걷는 점</h1><button id="reset">다시</button></div>
+<div id="hint" class="row" data-check="hint">점 P 를 끌고 Δt 를 줄여 보세요. 가로 걸음 Δx 와 세로 걸음 Δy 의 비가 어디로 가나요?</div>
+<div id="sets" class="row">
+<button data-s="0">원</button><button data-s="1">x=t², y=t³</button><button data-s="2">사이클로이드</button>
+</div>
+<div id="fig" class="row"><svg id="svg"></svg></div>
+<div id="res" class="row" data-check="result">
+<div id="l1"></div><div id="l2"></div><div id="l3"></div>
+<div class="note">Δt→0 은 화면에서 Δt=0.01 까지의 근삿값으로 봅니다.</div>
+</div>
+<div id="ctl" class="row" data-check="controls">
+<div id="hs"><span>Δt</span><button data-h="0.5">0.5</button><button data-h="0.2">0.2</button><button data-h="0.05">0.05</button><button data-h="0.01">0.01</button></div>
+<div id="ts"><span>t</span><input id="sl" type="range" step="0.01"></div>
+</div>
+<details>
+<summary>탐구 질문</summary>
+<ol>
+<li>할선 Δy/Δx 는 왜 (Δy/Δt)/(Δx/Δt) 와 같을까요? Δt 를 줄이면 어디로 가나요?</li>
+<li>x=t², y=t³ 에서 dy/dx 를 t 로 나타내 보세요. t 를 바꿔 결과판과 맞춰 보세요.</li>
+<li>원에서 t=0 으로 가 보세요. dx/dt 는 얼마이고 접선은 어떤 모양인가요?</li>
+<li>x=t², y=t³ 의 t=0 처럼 둘 다 0 이면 곡선은 어떤 모양인가요?</li>
+</ol>
+</details>
+<script>
+(function(){
+// 곡선 정의: 식, 도함수, 범위, 기본 t
+var SETS=[
+ {x:function(t){return Math.cos(t)},y:function(t){return Math.sin(t)},dx:function(t){return -Math.sin(t)},dy:function(t){return Math.cos(t)},lo:-3.14,hi:3.14,t0:1},
+ {x:function(t){return t*t},y:function(t){return t*t*t},dx:function(t){return 2*t},dy:function(t){return 3*t*t},lo:-1.5,hi:1.5,t0:1},
+ {x:function(t){return t-Math.sin(t)},y:function(t){return 1-Math.cos(t)},dx:function(t){return 1-Math.cos(t)},dy:function(t){return Math.sin(t)},lo:0,hi:6.28,t0:2}
+];
+var S={set:1,t:1,h:0.5};
+var W=360,H=300,sc=1,ox=0,oy=0;
+var svg=document.getElementById('svg');
+var NS='http://www.w3.org/2000/svg';
+function f3(v){return (Math.abs(v)<0.0005?0:v).toFixed(3)}
+function calc(){
+ var c=SETS[S.set],t=S.t,h=S.h;
+ var dX=c.x(t+h)-c.x(t),dY=c.y(t+h)-c.y(t);
+ var a=c.dx(t),b=c.dy(t);
+ return {dX:dX,dY:dY,a:a,b:b,
+  dxdt_s:dX/h,dydt_s:dY/h,
+  secant:Math.abs(dX)<1e-12?null:dY/dX,
+  slope:Math.abs(a)<1e-9?null:b/a};
+}
+// 축척: 곡선 범위에 맞춰 가로·세로 같은 축척
+function fit(){
+ var r=svg.getBoundingClientRect();W=Math.max(200,r.width||360);H=300;
+ svg.setAttribute('viewBox','0 0 '+W+' '+H);
+ var c=SETS[S.set],x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,i,t;
+ for(i=0;i<=200;i++){t=c.lo+(c.hi-c.lo)*i/200;
+  x0=Math.min(x0,c.x(t));x1=Math.max(x1,c.x(t));y0=Math.min(y0,c.y(t));y1=Math.max(y1,c.y(t));}
+ var pad=40;
+ sc=Math.min((W-2*pad)/(x1-x0||1),(H-2*pad)/(y1-y0||1));
+ ox=W/2-sc*(x0+x1)/2;oy=H/2+sc*(y0+y1)/2;
+}
+function px(x){return ox+sc*x}
+function py(y){return oy-sc*y}
+function el(n,at,txt){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e}
+// 화면 안으로 직선을 연장해서 그리기
+function ext(x1,y1,dx,dy,col,dash){
+ var L=2000,n=Math.hypot(dx,dy);if(n<1e-12)return;dx/=n;dy/=n;
+ el('line',{x1:x1-dx*L,y1:y1-dy*L,x2:x1+dx*L,y2:y1+dy*L,stroke:col,'stroke-width':1.5,'stroke-dasharray':dash||'',opacity:0.9});
+}
+function arrow(x1,y1,x2,y2,col){
+ if(Math.hypot(x2-x1,y2-y1)<2)return;
+ el('line',{x1:x1,y1:y1,x2:x2,y2:y2,stroke:col,'stroke-width':2.5});
+ var an=Math.atan2(y2-y1,x2-x1),s=7;
+ el('path',{d:'M'+x2+','+y2+' L'+(x2-s*Math.cos(an-0.4))+','+(y2-s*Math.sin(an-0.4))+' L'+(x2-s*Math.cos(an+0.4))+','+(y2-s*Math.sin(an+0.4))+'Z',fill:col});
+}
+function draw(){
+ var c=SETS[S.set],r=calc();
+ svg.innerHTML='';
+ // 곡선
+ var d='',i,t;
+ for(i=0;i<=300;i++){t=c.lo+(c.hi-c.lo)*i/300;d+=(i?'L':'M')+px(c.x(t)).toFixed(1)+','+py(c.y(t)).toFixed(1)}
+ el('path',{d:d,fill:'none',stroke:'#9ca3af','stroke-width':2});
+ var Px=px(c.x(S.t)),Py=py(c.y(S.t)),Qx=px(c.x(S.t+S.h)),Qy=py(c.y(S.t+S.h));
+ // 접선(초록): 세로선/생략 처리
+ if(Math.abs(r.a)>=1e-9)ext(Px,Py,r.a,-r.b,'#16a34a');
+ else if(Math.abs(r.b)>=1e-9)ext(Px,Py,0,1,'#16a34a');
+ // 할선(주황 점선)
+ ext(Px,Py,Qx-Px,Qy-Py,'#ea580c','5 4');
+ // Δx, Δy 화살
+ arrow(Px,Py,Qx,Py,'#2563eb');
+ arrow(Qx,Py,Qx,Qy,'#ea580c');
+ var up=Qy<Py,rt=Qx>Px;
+ if(Math.abs(Qx-Px)>=2)el('text',{x:(Px+Qx)/2,y:Py+(up?15:-7),'text-anchor':'middle','font-size':12,fill:'#2563eb'},'Δx');
+ if(Math.abs(Qy-Py)>=2)el('text',{x:Qx+(rt?6:-6),y:(Py+Qy)/2+4,'text-anchor':rt?'start':'end','font-size':12,fill:'#ea580c'},'Δy');
+ // 점 Q, P
+ el('circle',{cx:Qx,cy:Qy,r:5,fill:'#ea580c'});
+ el('text',{x:Qx+(rt?8:-8),y:Qy+(up?-8:14),'text-anchor':rt?'start':'end','font-size':12,fill:'#ea580c'},'Q');
+ el('circle',{cx:Px,cy:Py,r:7,fill:'#2563eb',stroke:'#fff','stroke-width':2});
+ el('text',{x:Px+(rt?-10:10),y:Py+(up?16:-9),'text-anchor':rt?'end':'start','font-size':12,fill:'#2563eb'},'P');
+ el('text',{x:W-6,y:14,'text-anchor':'end','font-size':11,fill:'#6b7280'},'t = '+S.t.toFixed(2));
+ // 결과판
+ var l1=document.getElementById('l1'),l2=document.getElementById('l2'),l3=document.getElementById('l3');
+ l1.textContent='Δx/Δt = '+f3(r.dxdt_s)+'   Δy/Δt = '+f3(r.dydt_s);
+ l2.textContent=r.secant==null?'할선이 세로':'할선 Δy/Δx = '+f3(r.secant);
+ if(r.slope==null){l3.textContent='dx/dt = 0 → dy/dx 정의 안 됨 (세로 접선 또는 뾰족점)';l3.style.color='#dc2626'}
+ else{l3.textContent='접선 dy/dx = (dy/dt)/(dx/dt) = '+f3(r.b)+'/'+f3(r.a)+' = '+f3(r.slope);l3.style.color=''}
+ // 컨트롤 상태
+ var sl=document.getElementById('sl');sl.min=c.lo;sl.max=c.hi;sl.value=S.t;
+ var bs=document.querySelectorAll('#sets button');
+ for(i=0;i<bs.length;i++)bs[i].className=(+bs[i].getAttribute('data-s')===S.set)?'on':'';
+ var hb=document.querySelectorAll('#hs button');
+ for(i=0;i<hb.length;i++)hb[i].className=(Math.abs(+hb[i].getAttribute('data-h')-S.h)<1e-9)?'on':'';
+}
+function pickSet(s){S.set=s;S.t=SETS[s].t0;fit();draw()}
+document.getElementById('sets').addEventListener('click',function(e){var b=e.target.closest('button');if(b)pickSet(+b.getAttribute('data-s'))});
+document.getElementById('hs').addEventListener('click',function(e){var b=e.target.closest('button');if(b){S.h=+b.getAttribute('data-h');draw()}});
+document.getElementById('sl').addEventListener('input',function(e){S.t=+e.target.value;draw()});
+document.getElementById('reset').addEventListener('click',function(){S.h=0.5;pickSet(S.set)});
+// P 끌기: 화면에서 가장 가까운 t 찾기
+var drag=false;
+function nearT(ev){
+ var r=svg.getBoundingClientRect(),mx=ev.clientX-r.left,my=ev.clientY-r.top,c=SETS[S.set],best=S.t,bd=1e18,i,t,dx,dy,d;
+ for(i=0;i<=800;i++){t=c.lo+(c.hi-c.lo)*i/800;dx=px(c.x(t))-mx;dy=py(c.y(t))-my;d=dx*dx+dy*dy;if(d<bd){bd=d;best=t}}
+ S.t=Math.round(best*100)/100;draw();
+}
+svg.addEventListener('pointerdown',function(e){drag=true;try{svg.setPointerCapture(e.pointerId)}catch(x){}nearT(e)});
+svg.addEventListener('pointermove',function(e){if(drag)nearT(e)});
+svg.addEventListener('pointerup',function(){drag=false});
+svg.addEventListener('pointercancel',function(){drag=false});
+window.addEventListener('resize',function(){fit();draw()});
+// 검산 훅
+window.__handsOn={
+ set:function(s){
+  if(s.set!=null){S.set=s.set;S.t=SETS[S.set].t0;}
+  if(s.t!=null)S.t=s.t;
+  if(s.h!=null)S.h=s.h;
+  fit();draw();
+ },
+ read:function(){var r=calc();return{dxdt_s:r.dxdt_s,dydt_s:r.dydt_s,secant:r.secant,slope:r.slope}}
+};
+fit();draw();
+})();
+</script>
+</body>
+</html>
+$hands_on$::text),
+  true, null
+)
+on conflict (slug) do update
+  set type = excluded.type, config = excluded.config, updated_at = now();
+
+-- 곡선 위의 점, 거울 속의 점 — 음함수와 역함수의 미분법  (원본: content/hands-on/calc2-implicit-inverse-mirror.html)
+insert into public.manipulatives
+  (slug, title, summary, topic, school_level, order_index, type, config, is_published, owner_id)
+values (
+  'calc2-implicit-inverse-mirror',
+  '곡선 위의 점, 거울 속의 점 — 음함수와 역함수의 미분법',
+  '원 위의 점을 끌며 x²+y²=25 를 지키는 작은 걸음 Δx, Δy 의 비로 접선 기울기 −x/y 를 찾고, y=x 거울에 비친 역함수에서는 기울기가 역수가 됨을 확인합니다.',
+  '미적분Ⅱ · 미분법', 'high', 12, 'html',
+  jsonb_build_object('height', 660, 'html', $hands_on$<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>곡선 위의 점, 거울 속의 점 — 음함수와 역함수의 미분법</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; color: #1f2937; background: #fff; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 0 10px; }
+  .top { height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow: hidden; }
+  h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button { font: inherit; font-size: 13px; height: 36px; min-width: 44px; padding: 0 12px; background: #fff; color: #1f2937; border: 1px solid #d1d5db; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+  button.on { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .top button { flex: none; height: 36px; }
+  .hint { height: 44px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; font-size: 13px; line-height: 19px; padding: 2px 8px; display: flex; align-items: center; overflow: hidden; word-break: keep-all; }
+  .row { height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; overflow: hidden; }
+  #fig { display: block; width: 100%; height: 330px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .result { height: 96px; border: 1px solid #e5e7eb; border-radius: 10px; font-size: 15px; line-height: 28px; padding: 4px 8px; text-align: center; overflow: hidden; }
+  .result div { white-space: nowrap; }
+  #val { font-size: 14px; min-width: 110px; text-align: center; }
+  details { font-size: 13px; }
+  summary { height: 28px; line-height: 28px; cursor: pointer; }
+  details ol { padding-left: 20px; line-height: 1.6; }
+  details p { margin: 6px 0 10px; color: #6b7280; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>곡선 위의 점, 거울 속의 점</h1>
+    <button type="button" id="reset">다시</button>
+  </div>
+  <div class="hint" data-check="hint" id="hint"></div>
+  <div data-check="controls">
+    <div class="row">
+      <button type="button" id="m0">음함수: 원</button>
+      <button type="button" id="m1">역함수: y=x³+x</button>
+    </div>
+  </div>
+  <svg id="fig" role="img" aria-label="좌표평면 위의 곡선과 접선"></svg>
+  <div class="result" data-check="result" id="result"></div>
+  <div class="row" data-check="controls">
+    <button type="button" id="prev" aria-label="줄이기">◀</button>
+    <span id="val"></span>
+    <button type="button" id="next" aria-label="늘리기">▶</button>
+  </div>
+  <details>
+    <summary>탐구 질문</summary>
+    <ol>
+      <li>원 위에서 x²+y² 이 변하지 않으려면 Δx 와 Δy 는 어떤 관계여야 할까요? 그 비가 −x/y 인 까닭을 말해 보세요.</li>
+      <li>점이 (5, 0) 근처에 오면 기울기는 어떻게 되나요? 식 −x/y 로 설명해 보세요.</li>
+      <li>P 의 기울기와 Q 의 기울기를 곱해 보세요. 왜 언제나 1 일까요?</li>
+      <li>만약 f′(a)=0 인 점이 있다면 거울점 Q 의 접선은 어떻게 될까요?</li>
+    </ol>
+    <p>Δ 는 아주 작게 잡을수록 정확해지며, 화면의 삼각형은 크게 그린 근삿값입니다.</p>
+  </details>
+</div>
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('fig');
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { mode: 0, theta: 60, a: 1 };
+  var W = 340, H = 330, S = 27;   // S: 가로·세로 공통 배율(px/단위)
+  var drag = null;
+
+  function f(x) { return x * x * x + x; }
+  function df(x) { return 3 * x * x + 1; }
+
+  // 계산 (spec 계산 규칙)
+  function calc() {
+    if (state.mode === 0) {
+      var t = state.theta * Math.PI / 180;
+      var x = 5 * Math.cos(t), y = 5 * Math.sin(t);
+      var slope = Math.abs(y) < 1e-9 ? null : -x / y;
+      if (slope !== null && Math.abs(slope) < 1e-12) slope = 0;
+      return { x: x, y: y, slope: slope, vertical: Math.abs(y) < 0.05 };
+    }
+    var a = state.a, d = df(a);
+    return { a: a, b: f(a), fslope: d, invslope: 1 / d };
+  }
+
+  function fmt(v) {
+    var s = v.toFixed(3);
+    if (s === '-0.000') s = '0.000';
+    return s.replace('-', '−');
+  }
+
+  function X(x) { return W / 2 + x * S; }
+  function Y(y) { return H / 2 - y * S; }
+
+  function el(name, attrs, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e);
+    return e;
+  }
+  function line(x1, y1, x2, y2, color, width, dash) {
+    var at = { x1: X(x1), y1: Y(y1), x2: X(x2), y2: Y(y2), stroke: color, 'stroke-width': width || 1 };
+    if (dash) at['stroke-dasharray'] = dash;
+    return el('line', at);
+  }
+  function label(px, py, text, color, anchor) {
+    // 화면 밖으로 나가지 않게 위치 제한, 흰 테두리로 선과 구분
+    return el('text', {
+      x: Math.max(4, Math.min(W - 4, px)), y: Math.max(14, Math.min(H - 5, py)),
+      fill: color, 'font-size': 13, 'text-anchor': anchor || 'middle',
+      stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke'
+    }, text);
+  }
+  function dot(x, y, color) {
+    el('circle', { cx: X(x), cy: Y(y), r: 10, fill: color, stroke: '#fff', 'stroke-width': 2 });
+  }
+  // 점 (x,y)를 지나는 접선: 방향벡터 (ux,uy), 양쪽 길이 len
+  function tangent(x, y, ux, uy, len) {
+    var n = Math.hypot(ux, uy);
+    ux /= n; uy /= n;
+    line(x - ux * len, y - uy * len, x + ux * len, y + uy * len, '#ea580c', 2.5);
+  }
+  function path(pts, color) {
+    var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p[0]).toFixed(2) + ' ' + Y(p[1]).toFixed(2); }).join(' ');
+    el('path', { d: d, fill: 'none', stroke: color, 'stroke-width': 2.5 });
+  }
+
+  function axes() {
+    line(-W / 2 / S, 0, W / 2 / S, 0, '#9ca3af', 1);
+    line(0, -H / 2 / S, 0, H / 2 / S, '#9ca3af', 1);
+    [-5, 5].forEach(function (v) {
+      line(v, -0.12, v, 0.12, '#6b7280', 1);
+      line(-0.12, v, 0.12, v, '#6b7280', 1);
+      label(X(v) + (v > 0 ? 10 : -10), Y(0) + 17, fmt(v).replace('.000', ''), '#6b7280');
+      label(X(0) - 8, Y(v) + (v > 0 ? -4 : 14), fmt(v).replace('.000', ''), '#6b7280', 'end');
+    });
+    // 역함수 모드는 곡선이 원점을 지나므로 0 을 생략(글자 가림 방지)
+    if (state.mode === 0) label(X(0) - 8, Y(0) + 17, '0', '#6b7280', 'end');
+    label(W - 8, Y(0) - 7, 'x', '#6b7280', 'end');
+    label(X(0) + 12, 14, 'y', '#6b7280');
+  }
+
+  function drawCircle(c) {
+    el('circle', { cx: X(0), cy: Y(0), r: 5 * S, fill: 'none', stroke: '#9ca3af', 'stroke-width': 2.5 });
+    if (c.vertical) tangent(c.x, c.y, 0, 1, 3);
+    else tangent(c.x, c.y, 1, c.slope, 3);
+    // Δ삼각형: 세로 접선 근처(기울기가 커서 화면을 벗어남)에서는 숨김
+    if (!c.vertical && Math.abs(c.slope) <= 4) {
+      var dx = 0.6, dy = c.slope * dx;
+      // 점에서 원의 안쪽·바깥 어느 쪽이든 접선 위에 그린 직각삼각형
+      var x2 = c.x + dx, y2 = c.y + dy;
+      var dyColor = dy < 0 ? '#dc2626' : '#16a34a';
+      line(c.x, c.y, x2, c.y, '#16a34a', 3);
+      line(x2, c.y, x2, y2, dyColor, 3);
+      // 꼬리표는 삼각형 바깥쪽에 둔다
+      label(X(c.x + dx / 2) + 4, Y(c.y) + (dy >= 0 ? 24 : -15), 'Δx', '#16a34a');
+      label(X(x2) + 7, Y(c.y + dy / 2) + 5, 'Δy', dyColor, 'start');
+    }
+    dot(c.x, c.y, '#2563eb');
+  }
+
+  function drawInverse(c) {
+    var curve = [], inv = [];
+    for (var i = 0; i <= 120; i++) {
+      var x = -1.5 + 3 * i / 120;
+      curve.push([x, f(x)]);
+      inv.push([f(x), x]);
+    }
+    line(-6, -6, 6, 6, '#9ca3af', 1.5, '6 5');
+    path(curve, '#2563eb');
+    path(inv, '#16a34a');
+    line(c.a, c.b, c.b, c.a, '#6b7280', 1.5, '2 4');
+    tangent(c.a, c.b, 1, c.fslope, 2);
+    tangent(c.b, c.a, c.fslope, 1, 2);
+    dot(c.a, c.b, '#2563eb');
+    dot(c.b, c.a, '#16a34a');
+    // P, Q 꼬리표: 거울선 반대쪽으로 벌려 놓는다 (원점 근처에서도 겹치지 않게)
+    var up = c.a >= 0 ? 1 : -1;
+    label(X(c.a) - up * 20, Y(c.b) - (up > 0 ? 6 : -16), 'P', '#2563eb');
+    label(X(c.b) + up * 8, Y(c.a) + (up > 0 ? 26 : -17), 'Q', '#16a34a');
+    // 범례 (곡선이 지나지 않는 왼쪽 위·오른쪽 아래)
+    label(8, 20, 'y = f(x)', '#2563eb', 'start');
+    label(8, 38, '역함수', '#16a34a', 'start');
+    label(8, 56, 'y = x (점선)', '#6b7280', 'start');
+  }
+
+  function render() {
+    W = svg.clientWidth || 340;
+    H = svg.clientHeight || 330;
+    S = Math.min(W, H) / 12;   // −6~6 을 짧은 변에 맞춤
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var c = calc();
+    axes();
+    var lines;
+    if (state.mode === 0) {
+      drawCircle(c);
+      lines = [
+        '점 (' + fmt(c.x) + ', ' + fmt(c.y) + ')',
+        '2x·Δx + 2y·Δy ≈ 0 → dy/dx = −x/y',
+        c.vertical || c.slope === null ? '기울기: 정의되지 않음(세로 접선)' : '기울기 = ' + fmt(c.slope)
+      ];
+      $('hint').textContent = '원 위의 점을 끌어 보세요. y 를 풀지 않고도 접선 기울기를 구할 수 있을까요?';
+      $('val').textContent = 'θ = ' + Math.round(state.theta * 10) / 10 + '°';
+    } else {
+      drawInverse(c);
+      lines = [
+        'P(a, f(a)) 기울기 f′(a) = ' + fmt(c.fslope),
+        'Q(f(a), a) 기울기 = 1/f′(a) = ' + fmt(c.invslope),
+        '두 기울기의 곱 = 1'
+      ];
+      $('hint').textContent = '점 P 를 끌어 보세요. y=x 거울에 비친 점 Q 의 기울기는 어떻게 될까요?';
+      $('val').textContent = 'a = ' + fmt(state.a);
+    }
+    $('result').innerHTML = '';
+    lines.forEach(function (t) {
+      var d = document.createElement('div');
+      d.textContent = t;
+      $('result').appendChild(d);
+    });
+    $('m0').className = state.mode === 0 ? 'on' : '';
+    $('m1').className = state.mode === 1 ? 'on' : '';
+  }
+
+  function setTheta(t) { state.theta = ((t % 360) + 360) % 360; }
+  function setA(a) { state.a = Math.max(-1.5, Math.min(1.5, a)); }
+
+  // 포인터 위치 → 수학 좌표
+  function point(e) {
+    var r = svg.getBoundingClientRect();
+    var px = (e.clientX - r.left) * W / r.width, py = (e.clientY - r.top) * H / r.height;
+    return { px: px, py: py, x: (px - W / 2) / S, y: (H / 2 - py) / S };
+  }
+  function move(p) {
+    if (drag === 'circle') {
+      if (p.x === 0 && p.y === 0) return;
+      setTheta(Math.round(Math.atan2(p.y, p.x) * 1800 / Math.PI) / 10);
+    } else if (drag === 'P') setA(Math.round(p.x * 100) / 100);
+    else if (drag === 'Q') setA(Math.round(p.y * 100) / 100);
+    render();
+  }
+  svg.addEventListener('pointerdown', function (e) {
+    var p = point(e), c = calc();
+    var dist = function (x, y) { return Math.hypot(p.px - X(x), p.py - Y(y)); };
+    if (state.mode === 0) {
+      // 점 근처(22px) 또는 원 위를 누르면 잡는다
+      if (dist(c.x, c.y) > 22 && Math.abs(Math.hypot(p.x, p.y) * S - 5 * S) > 22) return;
+      drag = 'circle';
+    } else {
+      var dp = dist(c.a, c.b), dq = dist(c.b, c.a);
+      if (Math.min(dp, dq) > 22) return;
+      drag = dp <= dq ? 'P' : 'Q';
+    }
+    e.preventDefault();
+    svg.setPointerCapture(e.pointerId);
+    if (state.mode === 0) move(p);
+  });
+  svg.addEventListener('pointermove', function (e) { if (drag) move(point(e)); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) {
+    svg.addEventListener(n, function () { drag = null; });
+  });
+
+  function step(dir) {
+    if (state.mode === 0) setTheta(state.theta + 5 * dir);
+    else setA(Math.round((state.a + 0.1 * dir) * 100) / 100);
+    render();
+  }
+  $('prev').addEventListener('click', function () { step(-1); });
+  $('next').addEventListener('click', function () { step(1); });
+  $('m0').addEventListener('click', function () { state.mode = 0; drag = null; render(); });
+  $('m1').addEventListener('click', function () { state.mode = 1; drag = null; render(); });
+  $('reset').addEventListener('click', function () { state = { mode: 0, theta: 60, a: 1 }; drag = null; render(); });
+  window.addEventListener('resize', render);
+
+  // 검산 훅
+  window.__handsOn = {
+    set: function (s) {
+      if (s.mode !== undefined) state.mode = Number(s.mode) === 1 ? 1 : 0;
+      if (s.theta !== undefined) setTheta(Number(s.theta));
+      if (s.a !== undefined) setA(Number(s.a));
+      render();
+    },
+    read: function () {
+      var c = calc();
+      if (state.mode === 0) return { slope: c.vertical ? null : c.slope, fslope: null, invslope: null };
+      return { slope: null, fslope: c.fslope, invslope: c.invslope };
+    }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
+$hands_on$::text),
+  true, null
+)
+on conflict (slug) do update
+  set type = excluded.type, config = excluded.config, updated_at = now();
+
+-- 접점 끌고 다니기 — 여러 곡선의 접선의 방정식  (원본: content/hands-on/calc2-tangent-lines-of-curves.html)
+insert into public.manipulatives
+  (slug, title, summary, topic, school_level, order_index, type, config, is_published, owner_id)
+values (
+  'calc2-tangent-lines-of-curves',
+  '접점 끌고 다니기 — 여러 곡선의 접선의 방정식',
+  '지수·로그 곡선, 타원(음함수), 매개변수 곡선 위에서 접점을 끌며 접선 y − y₁ = m(x − x₁) 이 어떻게 바뀌는지 봅니다. 세로 접선과 한 점에 접선이 두 개인 경우도 만납니다.',
+  '미적분Ⅱ · 미분법', 'high', 13, 'html',
+  jsonb_build_object('height', 660, 'html', $hands_on$<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>접점 끌고 다니기 — 여러 곡선의 접선의 방정식</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:#1f2937;background:#fff;padding:0 8px}
+button{font:inherit;font-size:13px;background:#fff;color:#1f2937;border:1px solid #d1d5db;border-radius:10px;height:36px;cursor:pointer}
+button.on{background:#2563eb;border-color:#2563eb;color:#fff}
+#top{height:36px;display:flex;align-items:center;justify-content:space-between;overflow:hidden}
+h1{font-size:16px}
+#reset{height:36px;padding:0 12px}
+#hint{height:44px;overflow:hidden;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:12px;line-height:18px;padding:3px 8px;word-break:keep-all}
+#curves,#ctrl{display:flex;gap:6px;align-items:center;overflow:hidden}
+#curves{height:40px}
+#curves button{flex:1}
+#fig{height:300px;overflow:hidden}
+#svg{display:block;width:100%;height:300px;touch-action:none;cursor:pointer}
+#res{height:92px;overflow:hidden;border:1px solid #e5e7eb;border-radius:10px;padding:5px 8px;font-size:13px;line-height:20px;word-break:keep-all}
+#ctrl{height:44px}
+#ctrl .s{width:56px}
+#org{flex:1}
+details{font-size:13px;line-height:20px}
+summary{height:28px;line-height:28px;cursor:pointer}
+li{margin:0 0 4px 20px}
+</style>
+</head>
+<body>
+<div id="top"><h1>접점 끌고 다니기</h1><button id="reset">다시</button></div>
+<div id="hint" data-check="hint">곡선 위 파란 점 P 를 끌어 보세요. 접선은 접점과 기울기 m 만 알면 y − y₁ = m(x − x₁) 로 정해집니다.</div>
+<div id="curves" data-check="controls">
+<button data-c="0">y=eˣ</button><button data-c="1">y=ln x</button><button data-c="2">타원</button><button data-c="3">매개변수</button>
+</div>
+<div id="fig"><svg id="svg" role="img" aria-label="곡선과 접선 그림"></svg></div>
+<div id="res" data-check="result"><div id="l1"></div><div id="l2"></div><div id="l3"></div></div>
+<div id="ctrl" data-check="controls"><button class="s" id="prev" aria-label="t 줄이기">◀</button><button class="s" id="next" aria-label="t 늘리기">▶</button><button id="org">원점에서 접선 찾기</button></div>
+<details>
+<summary>탐구 질문</summary>
+<ol>
+<li>y = eˣ 에서 [원점에서 접선 찾기]를 켜고, 원점을 지나는 접선이 되는 P 를 찾아 보세요. 그 접선의 방정식은?</li>
+<li>타원에서 접선이 세로가 되는 점은 어디인가요? 왜 m = −x/(4y) 로는 구할 수 없을까요?</li>
+<li>매개변수 곡선에서 접선이 가로가 되는 t, 세로가 되는 t 를 찾아 보세요.</li>
+<li>점 (3, 0) 에서 접선이 두 개인 까닭을 t 값 두 개로 설명해 보세요.</li>
+</ol>
+</details>
+<script>
+(function(){
+var TAU=2*Math.PI,H=300;
+// 곡선 정의: 위치, 기울기(분모 0이면 null), t 범위, 축척, 눈금
+function div(a,b){return Math.abs(b)<1e-9?null:a/b}
+var C=[
+ {p:function(t){return[t,Math.exp(t)]},m:function(t){return Math.exp(t)},a:-2.5,b:2,d:0,X:[-3,3],Y:[-1,8],tx:[-2,-1,1,2],ty:[2,4,6],name:'y = eˣ',how:'m = (eˣ)′ = eˣ₁'},
+ {p:function(t){return[t,Math.log(t)]},m:function(t){return 1/t},a:0.15,b:6,d:1,X:[-1,7],Y:[-3,3],tx:[2,4,6],ty:[-2,-1,1,2],name:'y = ln x',how:'m = 1/x₁'},
+ {p:function(t){return[2*Math.cos(t),Math.sin(t)]},m:function(t){return div(-2*Math.cos(t),4*Math.sin(t))},a:0,b:TAU,d:Math.PI/4,cyc:true,X:[-3,3],Y:[-1.8,1.8],tx:[-2,-1,1,2],ty:[-1,1],name:'x²/4 + y² = 1',how:'음함수 미분: m = −x₁/(4y₁)'},
+ {p:function(t){return[t*t,t*t*t-3*t]},m:function(t){return div(3*t*t-3,2*t)},a:-2,b:2,d:0.5,X:[-1,5],Y:[-4,4],tx:[1,2,3,4],ty:[-2,2],name:'x = t², y = t³ − 3t',how:'m = (dy/dt)/(dx/dt) = (3t²−3)/(2t)'}
+];
+var st={curve:0,t:0,origin:0},W=344;
+var svg=document.getElementById('svg');
+function $(i){return document.getElementById(i)}
+function sx(x){var X=C[st.curve].X;return (x-X[0])/(X[1]-X[0])*W}
+function sy(y){var Y=C[st.curve].Y;return H-(y-Y[0])/(Y[1]-Y[0])*H}
+function r3(v){var r=Math.round(v*1000)/1000;return r===0?0:r}
+function f(v){return String(r3(v)).replace('-','−')}
+function calc(t){
+ var c=C[st.curve],p=c.p(t),m=c.m(t);
+ return{x:p[0],y:p[1],m:m,b:m===null?null:p[1]-m*p[0]};
+}
+function line(x1,y1,x2,y2,col,w,extra){return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+col+'" stroke-width="'+w+'" '+(extra||'')+'/>'}
+function text(x,y,s,col,anchor){return '<text x="'+x+'" y="'+y+'" font-size="12" fill="'+(col||'#6b7280')+'" text-anchor="'+(anchor||'middle')+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+s+'</text>'}
+// 화면 끝까지 접선 (SVG 가 밖을 잘라 줌)
+function tangent(v,col,extra){
+ var X=C[st.curve].X;
+ if(v.m===null)return line(sx(v.x),0,sx(v.x),H,'#dc2626',2,extra);
+ return line(0,sy(v.m*X[0]+v.b),W,sy(v.m*X[1]+v.b),col,2,extra);
+}
+function draw(){
+ W=svg.clientWidth||344;
+ svg.setAttribute('viewBox','0 0 '+W+' '+H);
+ var c=C[st.curve],v=calc(st.t),s='',i,d='';
+ var ox=sx(0),oy=sy(0);
+ s+=line(0,oy,W,oy,'#9ca3af',1)+line(ox,0,ox,H,'#9ca3af',1);
+ c.tx.forEach(function(n){s+=line(sx(n),oy-3,sx(n),oy+3,'#9ca3af',1)});
+ c.ty.forEach(function(n){s+=line(ox-3,sy(n),ox+3,sy(n),'#9ca3af',1)});
+ for(i=0;i<=400;i++){var p=c.p(c.a+(c.b-c.a)*i/400);d+=(i?'L':'M')+sx(p[0]).toFixed(2)+' '+sy(p[1]).toFixed(2)}
+ s+='<path d="'+d+'" fill="none" stroke="#6b7280" stroke-width="2"/>';
+ // 교차점 근처: 다른 가지(t → −t)의 접선
+ var two=st.curve===3&&Math.abs(st.t)>1.6&&Math.abs(v.y)<0.3;
+ if(two){var o=calc(-st.t);s+=tangent(o,'#16a34a','stroke-dasharray="6 4" opacity="0.65"')}
+ s+=tangent(v,'#2563eb');
+ c.tx.forEach(function(n){s+=text(sx(n),oy+15,f(n))});
+ c.ty.forEach(function(n){s+=text(ox-7,sy(n)+4,f(n),null,'end')});
+ s+=text(W-8,oy-6,'x')+text(ox+10,12,'y');
+ if(st.origin){s+='<circle cx="'+ox+'" cy="'+oy+'" r="5" fill="#ea580c"/>'+text(ox-12,oy+16,'O','#ea580c')}
+ var px=sx(v.x),py=sy(v.y);
+ s+='<circle cx="'+px+'" cy="'+py+'" r="9" fill="#2563eb" stroke="#fff" stroke-width="2"/>';
+ s+=text(px+(px>W-30?-15:15),Math.max(13,py-11),'P','#2563eb');
+ if(two)s+=text(W-8,16,'같은 점, 접선 두 개','#16a34a','end');
+ svg.innerHTML=s;
+ // 결과판
+ $('l1').textContent='P = (x₁, y₁) = ('+f(v.x)+', '+f(v.y)+')'+(st.curve>=2?'  · t = '+f(st.t):'');
+ $('l2').textContent=v.m===null?c.how+' → m 정의 안 됨':c.how+' = '+f(v.m);
+ var l3=$('l3'),eq;
+ if(v.m===null)eq='<span style="color:#dc2626">m 정의 안 됨 → x = '+f(v.x)+'</span>';
+ else{
+  var m=r3(v.m),b=r3(v.b),mx=m===0?'':(m===1?'x':m===-1?'−x':f(m)+'x');
+  eq='접선: y = '+(mx?mx+(b===0?'':(b>0?' + ':' − ')+f(Math.abs(b))):f(b));
+ }
+ if(st.origin){var ok=Math.abs(v.m===null?v.x:v.b)<0.02;eq+=' <span style="color:#ea580c;display:inline-block">· 원점 지남? '+(ok?'✓':'✗')+'</span>'}
+ l3.innerHTML=eq;
+ [].forEach.call(document.querySelectorAll('#curves button'),function(btn){btn.className=+btn.dataset.c===st.curve?'on':''});
+ $('org').className=st.origin?'on':'';
+}
+function setCurve(n){st.curve=n;st.t=C[n].d;draw()}
+function step(k){
+ var c=C[st.curve],t=Math.round((st.t+k*0.05)*1e9)/1e9;
+ if(c.cyc)t=((t%TAU)+TAU)%TAU;else t=Math.min(c.b,Math.max(c.a,t));
+ st.t=t;draw();
+}
+// 끌기: 표본 중 화면에서 가장 가까운 t
+function drag(e){
+ var r=svg.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,c=C[st.curve],best=1e18,bt=st.t;
+ for(var i=0;i<=400;i++){
+  var t=c.a+(c.b-c.a)*i/400,p=c.p(t),d=Math.pow(sx(p[0])-x,2)+Math.pow(sy(p[1])-y,2);
+  if(d<best){best=d;bt=t}
+ }
+ st.t=bt;draw();
+}
+var on=false;
+svg.addEventListener('pointerdown',function(e){on=true;try{svg.setPointerCapture(e.pointerId)}catch(_){}drag(e);e.preventDefault()});
+svg.addEventListener('pointermove',function(e){if(on)drag(e)});
+['pointerup','pointercancel','lostpointercapture'].forEach(function(n){svg.addEventListener(n,function(){on=false})});
+[].forEach.call(document.querySelectorAll('#curves button'),function(btn){btn.onclick=function(){setCurve(+btn.dataset.c)}});
+$('prev').onclick=function(){step(-1)};
+$('next').onclick=function(){step(1)};
+$('org').onclick=function(){st.origin=st.origin?0:1;draw()};
+$('reset').onclick=function(){st.origin=0;setCurve(0)};
+window.addEventListener('resize',draw);
+window.__handsOn={
+ set:function(s){
+  if('curve' in s){st.curve=s.curve;st.t=C[s.curve].d}
+  if('t' in s)st.t=s.t;
+  if('origin' in s)st.origin=s.origin;
+  draw();
+ },
+ read:function(){var v=calc(st.t);return{x:r3(v.x),y:r3(v.y),m:v.m===null?null:r3(v.m),b:v.b===null?null:r3(v.b)}}
+};
+draw();
+})();
+</script>
+</body>
+</html>
+$hands_on$::text),
+  true, null
+)
+on conflict (slug) do update
+  set type = excluded.type, config = excluded.config, updated_at = now();

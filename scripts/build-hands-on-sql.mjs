@@ -135,6 +135,39 @@ export const HANDS_ON = [
     order_index: 10,
     height: 660,
   },
+  {
+    slug: "parametric-step-slope",
+    file: "content/hands-on/parametric-step-slope.html",
+    title: "시간 따라 걷는 점 — 매개변수로 나타낸 함수의 미분법",
+    summary:
+      "점을 Δt 만큼 걸려 Δx·Δy 를 비교하며 dy/dx = (dy/dt)/(dx/dt) 를 확인합니다.",
+    topic: "미적분Ⅱ · 미분법",
+    school_level: "high",
+    order_index: 11,
+    height: 660,
+  },
+  {
+    slug: "calc2-implicit-inverse-mirror",
+    file: "content/hands-on/calc2-implicit-inverse-mirror.html",
+    title: "곡선 위의 점, 거울 속의 점 — 음함수와 역함수의 미분법",
+    summary:
+      "원 위의 점을 끌며 x²+y²=25 를 지키는 작은 걸음 Δx, Δy 의 비로 접선 기울기 −x/y 를 찾고, y=x 거울에 비친 역함수에서는 기울기가 역수가 됨을 확인합니다.",
+    topic: "미적분Ⅱ · 미분법",
+    school_level: "high",
+    order_index: 12,
+    height: 660,
+  },
+  {
+    slug: "calc2-tangent-lines-of-curves",
+    file: "content/hands-on/calc2-tangent-lines-of-curves.html",
+    title: "접점 끌고 다니기 — 여러 곡선의 접선의 방정식",
+    summary:
+      "지수·로그 곡선, 타원(음함수), 매개변수 곡선 위에서 접점을 끌며 접선 y − y₁ = m(x − x₁) 이 어떻게 바뀌는지 봅니다. 세로 접선과 한 점에 접선이 두 개인 경우도 만납니다.",
+    topic: "미적분Ⅱ · 미분법",
+    school_level: "high",
+    order_index: 13,
+    height: 660,
+  },
 ];
 
 const TAG = "$hands_on$";

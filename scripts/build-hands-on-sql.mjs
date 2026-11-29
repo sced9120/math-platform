@@ -168,6 +168,17 @@ export const HANDS_ON = [
     order_index: 13,
     height: 660,
   },
+  {
+    slug: "calc2-curve-sketch-probe",
+    file: "content/hands-on/calc2-curve-sketch-probe.html",
+    title: "탐침으로 그리는 곡선 — f′·f″ 부호만 보고 개형 밝히기",
+    summary:
+      "숨은 곡선 위를 탐침으로 훑으며 f′·f″ 부호를 띠에 칠하고, 그 부호만으로 증가·감소·오목·볼록과 극점·변곡점을 찾아 개형을 완성합니다.",
+    topic: "미적분Ⅱ · 미분법",
+    school_level: "high",
+    order_index: 14,
+    height: 660,
+  },
 ];
 
 const TAG = "$hands_on$";

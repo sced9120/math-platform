@@ -309,10 +309,24 @@
    "unit": "미분법",
    "code": "[12미적Ⅱ-02-09]",
    "standard": "함수의 그래프의 개형을 그릴 수 있다.",
-   "status": "todo",
-   "slug": null,
-   "levels_used": null,
-   "notes": null
+   "status": "awaiting_ok",
+   "slug": "calc2-curve-sketch-probe",
+   "levels_used": {
+    "설계": "opus-low",
+    "제작": "sonnet-low",
+    "오르빗": "opus-low"
+   },
+   "notes": null,
+   "started_at": "2026-11-30T02:01+09:00",
+   "title": "탐침으로 그리는 곡선 — f′·f″ 부호만 보고 개형 밝히기",
+   "height": 660,
+   "orbit_rounds": 1,
+   "tokens": {
+    "설계": 19075,
+    "제작": 27687,
+    "오르빗": 18305
+   },
+   "finished_at": "2026-11-30T02:04+09:00"
   },
   {
    "id": "calc2-02-10",

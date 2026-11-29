@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>탐침으로 그리는 곡선</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:#1f2937;background:#fff;padding:0 8px}
+#app{max-width:720px;margin:0 auto}
+.row{display:flex;align-items:center;gap:6px;overflow:hidden}
+#top{height:36px;justify-content:space-between}
+#top h1{font-size:16px}
+button{background:#fff;border:1px solid #d1d5db;border-radius:10px;font:13px inherit;font-family:inherit;color:#1f2937;height:36px;padding:0 10px;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+button.on{background:#2563eb;border-color:#2563eb;color:#fff}
+#top button{height:36px}
+#hint{height:44px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:12.5px;line-height:18px;padding:3px 8px;overflow:hidden;word-break:keep-all}
+#fns{height:44px}
+#fns button{flex:1}
+#svg{display:block;width:100%;height:300px;touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+#res{height:64px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;text-align:center;padding-top:9px}
+#r1{font-size:13px;line-height:22px;white-space:pre;font-variant-numeric:tabular-nums}
+#r2{font-size:14px;line-height:22px;font-weight:700}
+#ctl{height:44px}
+#ctl button{flex:1;padding:0 4px}
+#ctl button.step{flex:0 0 44px}
+details{font-size:13px}
+summary{height:28px;line-height:28px;cursor:pointer}
+ol{padding:0 0 8px 20px;line-height:1.55}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="row" id="top"><h1>탐침으로 그리는 곡선</h1><button id="reset">다시</button></div>
+  <div id="hint" data-check="hint">그림을 좌우로 끌어 탐침을 움직여 보세요. 지나간 자리의 f′·f″ 부호로 곡선 모양을 맞혀 봅니다.</div>
+  <div class="row" id="fns">
+    <button data-fn="0">x·e⁻ˣ</button><button data-fn="1">ln x / x</button><button data-fn="2">x − 2sin x</button>
+  </div>
+  <svg id="svg" role="img" aria-label="탐침과 도함수 부호 띠"></svg>
+  <div id="res" data-check="result"><div id="r1"></div><div id="r2"></div></div>
+  <div class="row" id="ctl" data-check="controls">
+    <button class="step" id="prev" aria-label="왼쪽으로">◀</button>
+    <button class="step" id="next" aria-label="오른쪽으로">▶</button>
+    <button id="showCurve">곡선 보기</button>
+    <button id="showPts">극점·변곡점 표시</button>
+  </div>
+  <details>
+    <summary>탐구 질문</summary>
+    <ol>
+      <li>f′ 띠의 색이 바뀌는 곳에서 곡선은 어떤 모양인가요?</li>
+      <li>f″ 띠가 초록일 때 접선은 곡선의 위·아래 중 어디에 있나요?</li>
+      <li>x − 2sin x 에서 두 띠만 보고 개형을 먼저 그린 뒤 [곡선 보기]로 확인해 보세요.</li>
+      <li>f′=0 이지만 극값이 아닌 함수를 떠올려 볼 수 있나요? (예: x³)</li>
+    </ol>
+  </details>
+</div>
+<script>
+(function () {
+  var E = Math.E, PI = Math.PI;
+  // 함수 정의: 식, 정의역, 표시 y범위, 극점·변곡점, 눈금
+  var FNS = [
+    { f: function (x) { return x * Math.exp(-x); },
+      f1: function (x) { return (1 - x) * Math.exp(-x); },
+      f2: function (x) { return (x - 2) * Math.exp(-x); },
+      a: -1, b: 5, y0: -1, y1: 0.6, start: 0, xt: [-1, 1, 2, 3, 5], yt: [-1, -0.5, 0.5],
+      pts: [{ x: 1, k: '극대' }, { x: 2, k: '변곡' }] },
+    { f: function (x) { return Math.log(x) / x; },
+      f1: function (x) { return (1 - Math.log(x)) / (x * x); },
+      f2: function (x) { return (2 * Math.log(x) - 3) / (x * x * x); },
+      a: 0.3, b: 10, y0: -1.2, y1: 0.45, start: 1, xt: [2, 4, 6, 8, 10], yt: [-1, -0.5, 0.4],
+      pts: [{ x: E, k: '극대' }, { x: Math.exp(1.5), k: '변곡' }] },
+    { f: function (x) { return x - 2 * Math.sin(x); },
+      f1: function (x) { return 1 - 2 * Math.cos(x); },
+      f2: function (x) { return 2 * Math.sin(x); },
+      a: 0, b: 2 * PI, y0: -0.8, y1: 7.2, start: 0, xt: [1, 2, 3, 4, 5, 6], yt: [2, 4, 6],
+      pts: [{ x: PI / 3, k: '극소' }, { x: PI, k: '변곡' }, { x: 5 * PI / 3, k: '극대' }] }
+  ];
+  var N = 120; // 칠하기 열 개수
+  var fn = 0, x = 0, painted = [], curve = false, marks = false;
+  var svg = document.getElementById('svg');
+  var W = 344, H = 300, L = 30, R = 8;
+  var PT = 6, PB = 206;           // 좌표평면 위·아래
+  var B1 = 220, B2 = 260, BH = 40; // 두 띠
+
+  function F() { return FNS[fn]; }
+  function X(v) { return L + (v - F().a) / (F().b - F().a) * (W - L - R); }
+  function Y(v) { return PB - (v - F().y0) / (F().y1 - F().y0) * (PB - PT); }
+  function clamp(v) { return Math.max(F().a, Math.min(F().b, v)); }
+  function colOf(v) { return Math.max(0, Math.min(N - 1, Math.floor((v - F().a) / (F().b - F().a) * N))); }
+  function colX(i) { return F().a + (F().b - F().a) * i / N; }
+  function paint(from, to) {
+    var i = colOf(Math.min(from, to)), j = colOf(Math.max(from, to));
+    for (; i <= j; i++) painted[i] = true;
+  }
+  function fmt(v) {
+    var s = v.toFixed(3);
+    if (s === '-0.000') s = '0.000';
+    return s.replace('-', '−');
+  }
+  // 부호가 바뀌는 점 가까이인지 확인
+  function special(v, kinds) {
+    var p = F().pts;
+    for (var i = 0; i < p.length; i++) if (kinds.indexOf(p[i].k) >= 0 && Math.abs(v - p[i].x) < 0.03) return p[i];
+    return null;
+  }
+  function state() {
+    var d1 = F().f1(x), d2 = F().f2(x);
+    var z1 = Math.abs(d1) < 0.01, z2 = Math.abs(d2) < 0.01;
+    // 극점·변곡점은 |도함수|<0.01 이고 부호가 바뀌는 자리
+    var ext = z1 && flips(F().f1) ? (F().f1(x - 0.03) > 0 || F().f1(x + 0.03) < 0 ? '극대' : '극소') : null;
+    var inf = z2 && flips(F().f2);
+    return { d1: d1, d2: d2, z1: z1, z2: z2, ext: ext, inf: inf };
+  }
+  function flips(g) { return g(x - 0.03) * g(x + 0.03) < 0; }
+
+  function verdict(s) {
+    var a = s.z1 ? (s.ext || '기울기 0') : (s.d1 > 0 ? '증가 (f′>0)' : '감소 (f′<0)');
+    var b = s.z2 ? (s.inf ? '변곡점' : 'f″=0') : (s.d2 > 0 ? '아래로 볼록' : '위로 볼록');
+    return a + ' · ' + b;
+  }
+
+  function el(tag, at, text) {
+    var s = '<' + tag;
+    for (var k in at) s += ' ' + k + '="' + at[k] + '"';
+    return s + (text === undefined ? '/>' : '>' + text + '</' + tag + '>');
+  }
+  function line(x1, y1, x2, y2, c, w, extra) {
+    var at = { x1: x1.toFixed(2), y1: y1.toFixed(2), x2: x2.toFixed(2), y2: y2.toFixed(2), stroke: c, 'stroke-width': w };
+    for (var k in extra) at[k] = extra[k];
+    return el('line', at);
+  }
+  function txt(px, py, t, c, anchor, size) {
+    return el('text', { x: px.toFixed(1), y: py.toFixed(1), fill: c || '#6b7280', 'font-size': size || 11, 'text-anchor': anchor || 'middle' }, t);
+  }
+  // 곡선 구간의 점 목록 (잘림은 clipPath 로 처리)
+  function path(from, to, n) {
+    var d = '';
+    for (var i = 0; i <= n; i++) {
+      var v = from + (to - from) * i / n;
+      d += (i ? 'L' : 'M') + X(v).toFixed(2) + ' ' + Math.max(-50, Math.min(400, Y(F().f(v)))).toFixed(2);
+    }
+    return d;
+  }
+
+  function draw() {
+    W = Math.max(280, Math.round(svg.getBoundingClientRect().width) || 344);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    var s = state(), g = F(), o = '';
+    o += '<defs><clipPath id="cp">' + el('rect', { x: L, y: PT, width: W - L - R, height: PB - PT }) + '</clipPath></defs>';
+    // 축 (연회색 점선)
+    var dash = { 'stroke-dasharray': '4 4' };
+    var ax = X(Math.max(g.a, 0));
+    o += line(L, Y(0), W - R, Y(0), '#cbd5e1', 1, dash) + line(ax, PT, ax, PB, '#cbd5e1', 1, dash);
+    g.xt.forEach(function (v) {
+      var px = Math.min(X(v), W - R - 4);
+      o += line(X(v), Y(0) - 3, X(v), Y(0) + 3, '#9ca3af', 1) + txt(px, Y(0) + 13, String(v).replace('-', '−'));
+    });
+    g.yt.forEach(function (v) {
+      o += line(ax - 3, Y(v), ax + 3, Y(v), '#9ca3af', 1) + txt(L - 3, Y(v) + 4, String(v).replace('-', '−'), '#6b7280', 'end');
+    });
+    var c = '';
+    if (curve) c += el('path', { d: path(g.a, g.b, 300), fill: 'none', stroke: '#9ca3af', 'stroke-width': 6, opacity: 0.4 });
+    // 칠한 열: 곡선 조각
+    var bands = '';
+    for (var i = 0; i < N; i++) {
+      if (!painted[i]) continue;
+      var u = colX(i), v = colX(i + 1), m = (u + v) / 2;
+      var up = g.f1(m) > 0, cv = g.f2(m) > 0;
+      c += el('path', { d: path(u, v, 4), fill: 'none', stroke: up ? '#16a34a' : '#ea580c', 'stroke-width': 2.6, 'stroke-linecap': 'round' });
+      var w = (X(v) - X(u) + 0.4).toFixed(2);
+      bands += el('rect', { x: X(u).toFixed(2), y: B1 + 3, width: w, height: BH - 6, fill: up ? '#2563eb' : '#dc2626' });
+      bands += el('rect', { x: X(u).toFixed(2), y: B2 + 3, width: w, height: BH - 6, fill: cv ? '#16a34a' : '#ea580c' });
+    }
+    o += '<g clip-path="url(#cp)">' + c + '</g>';
+    // 아래로 벗어난 곡선: 끝 화살표
+    [g.a, g.b].forEach(function (e, k) {
+      if (g.f(e) < g.y0 && (curve || painted[k ? N - 1 : 0])) {
+        // 표시 범위를 벗어나는 경계 x 를 이분법으로 찾음
+        var lo = e, hi = k ? g.pts[0].x : g.pts[0].x;
+        for (var n = 0; n < 40; n++) { var md = (lo + hi) / 2; if (g.f(md) < g.y0) lo = md; else hi = md; }
+        var px = X(hi);
+        o += el('path', { d: 'M' + (px - 5) + ' ' + (PB - 7) + 'L' + (px + 5) + ' ' + (PB - 7) + 'L' + px + ' ' + (PB + 1) + 'Z', fill: '#6b7280' });
+      }
+    });
+    // 띠 틀과 이름
+    [[B1, 'f′'], [B2, 'f″']].forEach(function (b) {
+      o += el('rect', { x: L, y: b[0] + 3, width: W - L - R, height: BH - 6, fill: 'none', stroke: '#d1d5db' });
+      o += txt(L / 2, b[0] + 25, b[1], '#1f2937', 'middle', 14);
+    });
+    o += bands;
+    // 띠 위의 부호 글자 (칠한 구간마다 하나)
+    [[B1, g.f1], [B2, g.f2]].forEach(function (b) {
+      var start = -1, sg = 0;
+      for (var i = 0; i <= N; i++) {
+        var t = i < N && painted[i] ? (b[1](colX(i + 0.5)) > 0 ? 1 : -1) : 0;
+        if (t !== sg) {
+          if (sg && X(colX(i)) - X(colX(start)) > 16) o += txt((X(colX(i)) + X(colX(start))) / 2, b[0] + 25, sg > 0 ? '+' : '−', '#fff', 'middle', 15);
+          sg = t; start = i;
+        }
+      }
+    });
+    var px = X(x), fy = g.f(x), py = Y(fy);
+    // 탐침 세로선과 접선(화면 길이 60px)
+    o += line(px, PT, px, B2 + BH - 3, '#2563eb', 1.5);
+    if (fy >= g.y0 && fy <= g.y1) {
+      var dx = (W - L - R) / (g.b - g.a), dy = -s.d1 * (PB - PT) / (g.y1 - g.y0);
+      var len = Math.hypot(dx, dy), tx = dx / len * 30, ty = dy / len * 30;
+      o += '<g clip-path="url(#cp)">' + line(px - tx, py - ty, px + tx, py + ty, '#1f2937', 2) + '</g>';
+      o += el('circle', { cx: px.toFixed(2), cy: py.toFixed(2), r: 5, fill: '#2563eb', stroke: '#fff', 'stroke-width': 1.5 });
+    } else {
+      o += el('path', { d: 'M' + (px - 6) + ' ' + (PB - 9) + 'L' + (px + 6) + ' ' + (PB - 9) + 'L' + px + ' ' + PB + 'Z', fill: '#2563eb' });
+    }
+    // 띠의 특수 표시
+    if (s.z1) o += el('circle', { cx: px, cy: B1 + 20, r: 6, fill: '#1f2937', stroke: '#fff', 'stroke-width': 2 });
+    if (s.z2 && s.inf) o += el('path', { d: 'M' + px + ' ' + (B2 + 12) + 'l8 8l-8 8l-8-8Z', fill: '#1f2937', stroke: '#fff', 'stroke-width': 2 });
+    // 정확한 극점·변곡점과 꼬리표
+    if (marks) {
+      // 가로축 눈금 숫자 자리도 피함
+      var boxes = g.xt.map(function (v) { return { x: Math.min(X(v), W - R - 4), y: Y(0) + 13, w: 14 }; });
+      g.pts.forEach(function (p) {
+        var qx = X(p.x), val = g.f(p.x), qy = Y(val);
+        o += p.k === '변곡'
+          ? el('path', { d: 'M' + qx + ' ' + (qy - 6) + 'l6 6l-6 6l-6-6Z', fill: '#7c3aed' })
+          : el('circle', { cx: qx, cy: qy, r: 4.5, fill: '#dc2626' });
+        var t = p.k + ' (' + short(p.x) + ', ' + short(val) + ')';
+        var w = t.length * 6.6 + 4;
+        var cx = Math.max(L + w / 2, Math.min(W - R - w / 2, qx));
+        // 점 위 12px, 겹치면 아래로
+        var tries = [qy - 12, qy + 22, qy - 28, qy + 38, qy - 44], ty2 = tries[0];
+        for (var k = 0; k < tries.length; k++) {
+          var cand = tries[k];
+          if (cand < PT + 10 || cand > PB - 2) continue;
+          var hit = boxes.some(function (b) { return Math.abs(b.y - cand) < 14 && Math.abs(b.x - cx) < (b.w + w) / 2; });
+          if (!hit) { ty2 = cand; break; }
+        }
+        boxes.push({ x: cx, y: ty2, w: w });
+        o += el('text', { x: cx.toFixed(1), y: ty2.toFixed(1), fill: '#111827', 'font-size': 11.5, 'text-anchor': 'middle', stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' }, t);
+      });
+    }
+    svg.innerHTML = o;
+    document.getElementById('r1').textContent = 'x = ' + fmt(x) + '  f = ' + fmt(fy) + '  f′ = ' + fmt(s.d1) + '  f″ = ' + fmt(s.d2);
+    document.getElementById('r2').textContent = verdict(s);
+    document.querySelectorAll('[data-fn]').forEach(function (b) { b.classList.toggle('on', +b.dataset.fn === fn); });
+    document.getElementById('showCurve').classList.toggle('on', curve);
+    document.getElementById('showPts').classList.toggle('on', marks);
+  }
+  function short(v) { return String(+v.toFixed(2)).replace('-', '−'); }
+
+  // 탐침 이동: 지나간 열을 모두 칠함. 특수점 근처(끌기)에서는 정확한 값에 붙임
+  function move(v, snap) {
+    var old = x;
+    v = clamp(v);
+    if (snap) {
+      var p = special(v, ['극대', '극소', '변곡']);
+      if (p && Math.abs(X(p.x) - X(v)) < 3) v = p.x;
+    }
+    x = v;
+    paint(old, x);
+    draw();
+  }
+  function choose(i) { fn = i; x = F().start; painted = []; draw(); }
+  function reset() { curve = false; marks = false; choose(0); document.querySelector('details').open = false; }
+
+  var drag = null;
+  function fromEvent(e) {
+    var r = svg.getBoundingClientRect();
+    var px = (e.clientX - r.left) * W / r.width;
+    return clamp(F().a + (px - L) / (W - L - R) * (F().b - F().a));
+  }
+  svg.addEventListener('pointerdown', function (e) {
+    drag = e.pointerId;
+    try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+    // 누른 자리로 건너뛸 때는 그 사이를 칠하지 않음
+    x = fromEvent(e);
+    move(x, true);
+    e.preventDefault();
+  });
+  svg.addEventListener('pointermove', function (e) { if (drag === e.pointerId) move(fromEvent(e), true); });
+  ['pointerup', 'pointercancel'].forEach(function (n) { svg.addEventListener(n, function () { drag = null; }); });
+  // ◀ ▶: 0.05씩. 특수점을 지나치면 그 점에서 한 번 멈춤
+  function step(dir) {
+    var v = x + dir * 0.05;
+    var hit = F().pts.filter(function (p) { return dir * (p.x - x) > 1e-9 && dir * (v - p.x) > 1e-9; })[0];
+    if (hit) v = hit.x;
+    else v = Math.round(v * 1e6) / 1e6;
+    move(v, false);
+  }
+  document.getElementById('prev').onclick = function () { step(-1); };
+  document.getElementById('next').onclick = function () { step(1); };
+  document.getElementById('showCurve').onclick = function () { curve = !curve; draw(); };
+  document.getElementById('showPts').onclick = function () { marks = !marks; draw(); };
+  document.getElementById('reset').onclick = reset;
+  document.querySelectorAll('[data-fn]').forEach(function (b) { b.onclick = function () { choose(+b.dataset.fn); }; });
+  window.addEventListener('resize', draw);
+
+  // 검산 훅
+  window.__handsOn = {
+    set: function (s) {
+      if (s.fn !== undefined && s.fn !== fn) choose(s.fn);
+      if (s.x !== undefined) { x = clamp(+s.x); paint(x, x); }
+      draw();
+    },
+    read: function () { return { x: x, f: F().f(x), f1: F().f1(x), f2: F().f2(x) }; }
+  };
+  reset();
+})();
+</script>
+</body>
+</html>

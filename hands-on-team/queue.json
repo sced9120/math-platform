@@ -309,7 +309,7 @@
    "unit": "미분법",
    "code": "[12미적Ⅱ-02-09]",
    "standard": "함수의 그래프의 개형을 그릴 수 있다.",
-   "status": "approved",
+   "status": "published",
    "slug": "calc2-curve-sketch-probe",
    "levels_used": {
     "설계": "opus-low",
@@ -327,7 +327,8 @@
     "오르빗": 18305
    },
    "finished_at": "2026-11-30T02:04+09:00",
-   "approved_at": "2026-11-30T07:01+09:00"
+   "approved_at": "2026-11-30T07:01+09:00",
+   "published_at": "2026-11-30T07:02+09:00"
   },
   {
    "id": "calc2-02-10",
